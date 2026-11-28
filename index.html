@@ -42,6 +42,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:
 .empty{text-align:center;color:var(--mut);padding:60px 10px}
 .thumb{width:90px;aspect-ratio:2/3;border-radius:8px;background:var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
 .thumb img{width:100%;height:100%;object-fit:cover}
+.cov svg,.thumb svg{width:44%;height:auto;color:var(--mut)}.chip svg{width:14px;height:14px;vertical-align:-2px}
 </style>
 </head>
 <body>
@@ -57,6 +58,17 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:
 <script>
 const TYPES={book:["Book","📚"],dvd:["DVD","💿"],bluray:["Blu-ray","🔵"],uhd:["4K Blu-ray","✨"],pc:["PC game","🖥️"],snes:["SNES","🎮"],nes:["NES","🕹️"],gb:["Game Boy","🎲"]};
 const PLAT={pc:"4",snes:"79",nes:"49",gb:"26"};
+const E='fill-rule="evenodd"';
+const ICONS={
+book:`<path ${E} d="M6 2h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6v3h8V6H8z"/>`,
+dvd:`<path ${E} d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM12 10a2 2 0 1 1 0 4a2 2 0 0 1 0-4z"/>`,
+bluray:`<path ${E} d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM12 5a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11zM12 10a2 2 0 1 1 0 4a2 2 0 0 1 0-4z"/>`,
+uhd:`<path d="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><text x="12" y="15.6" text-anchor="middle" font-size="10" font-weight="700" font-family="system-ui,sans-serif" fill="var(--bg)">4K</text>`,
+pc:`<path ${E} d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-6l1 2h2v2H7v-2h2l1-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 6v9h16V6H4z"/>`,
+snes:`<path ${E} d="M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7.2 2.4L14 14.5h-4l-.8.9A4 4 0 0 1 2 13v-1a5 5 0 0 1 5-5zM7.2 9.5h1.6v1.7h1.7v1.6H8.8v1.7H7.2v-1.7H5.5v-1.6h1.7zM16 10.5a1 1 0 1 0 0 2a1 1 0 0 0 0-2zM18.5 12.5a1 1 0 1 0 0 2a1 1 0 0 0 0-2z"/>`,
+nes:`<path ${E} d="M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6.2 9.5h1.6v1.7h1.7v1.6H7.8v1.7H6.2v-1.7H4.5v-1.6h1.7zM14 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm4.5 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z"/>`,
+gb:`<path ${E} d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM7.5 4.5v6h9v-6h-9zM8.4 13h1.2v1.2h1.2v1.2H9.6v1.2H8.4v-1.2H7.2v-1.2h1.2zM13.8 15a1 1 0 1 0 2 0a1 1 0 0 0-2 0zM16 13.6a1 1 0 1 0 2 0a1 1 0 0 0-2 0z"/>`};
+const ico=t=>{const d=document.createElement("div");d.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[t]}</svg>`;return d.firstChild};
 const isFilm=t=>["dvd","bluray","uhd"].includes(t),isGame=t=>["pc","snes","nes","gb"].includes(t);
 let items=[],filter="all";
 const $=s=>document.querySelector(s);
@@ -131,6 +143,7 @@ async function candidates(q,type){
       return{title:d.name,creator:(d.developers||[]).map(x=>x.name).join(", "),publisher:(d.publishers||[]).map(x=>x.name).join(", "),year:yr(d.released),genre:(d.genres||[]).map(x=>x.name).join(", "),cover:d.background_image||""}}}))}
   return[];
 }
+const tryCover=u=>new Promise(r=>{const i=new Image();i.referrerPolicy="no-referrer";i.onload=()=>r(i.naturalWidth>1?u:"");i.onerror=()=>r("");i.src=u;setTimeout(()=>r(""),6000)});
 async function lookup(c,type){
   const base=blank(type);base.code=c;
   try{
@@ -139,7 +152,7 @@ async function lookup(c,type){
       let f=l[0]&&l[0].fields;
       if(!f){try{const o=(await jget(`https://openlibrary.org/api/books?bibkeys=ISBN:${c}&format=json&jscmd=data`))["ISBN:"+c];
         if(o)f={title:o.title+(o.subtitle?": "+o.subtitle:""),creator:(o.authors||[]).map(a=>a.name).join(", "),publisher:(o.publishers||[]).map(p=>p.name).join(", "),year:yr(o.publish_date),genre:(o.subjects||[]).slice(0,2).map(s=>s.name).join(", "),cover:(o.cover&&o.cover.medium)||""}}catch{}}
-      if(f)return edit({...base,...f},"Imported — please check the details.");
+      if(f){if(!f.cover)f.cover=await tryCover(`https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false`);return edit({...base,...f},"Imported — please check the details.")}
     }else{
       const j=await jget("https://api.upcitemdb.com/prod/trial/lookup?upc="+c);const t=j.items&&j.items[0]&&j.items[0].title;
       if(t)return results(base,clean(t),type,"Barcode matched “"+t+"”. Pick the right entry:");
@@ -166,14 +179,14 @@ function results(base,q,type,info){
 function render(){
   $("#count").textContent=items.length+" item"+(items.length===1?"":"s")+" · "+status;
   const ch=$("#chips");ch.replaceChildren(h("button",{class:"chip"+(filter==="all"?" on":""),text:"All",onclick:()=>{filter="all";render()}}));
-  for(const[k,[n,e]]of Object.entries(TYPES)){const c=items.filter(i=>i.type===k).length;if(c)ch.append(h("button",{class:"chip"+(filter===k?" on":""),text:`${e} ${n} ${c}`,onclick:()=>{filter=k;render()}}))}
+  for(const[k,[n,e]]of Object.entries(TYPES)){const c=items.filter(i=>i.type===k).length;if(c)ch.append(h("button",{class:"chip"+(filter===k?" on":""),onclick:()=>{filter=k;render()}},ico(k)," "+n+" "+c))}
   const q=$("#q").value.trim().toLowerCase();
   const shown=items.filter(i=>(filter==="all"||i.type===filter)&&(!q||["title","creator","publisher","year","genre","code","notes"].some(f=>(i[f]||"").toLowerCase().includes(q)))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
   const L=$("#list");L.replaceChildren();
   if(!shown.length){L.append(h("div",{class:"empty",text:items.length?"Nothing matches your search.":"Your vault is empty. Tap + Add to scan your first item."}));return}
   const g=h("div",{class:"grid"});
   shown.forEach(i=>g.append(h("div",{class:"card",onclick:()=>edit(i)},
-    h("div",{class:"cov"},i.cover?h("img",{src:i.cover,alt:"",referrerPolicy:"no-referrer"}):TYPES[i.type][1],h("span",{class:"tag",text:TYPES[i.type][0]})),
+    h("div",{class:"cov"},i.cover?h("img",{src:i.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.replaceWith(ico(i.type))}):ico(i.type),h("span",{class:"tag",text:TYPES[i.type][0]})),
     h("div",{class:"meta"},h("b",{text:i.title||"Untitled"}),h("span",{text:[i.creator,i.year].filter(Boolean).join(" · ")})))));
   L.append(g);
 }
@@ -189,7 +202,7 @@ function addSheet(){
   const video=h("video",{playsInline:true,muted:true});
   const code=h("input",{inputMode:"numeric",placeholder:"Barcode / ISBN",onkeydown:e=>e.key==="Enter"&&go()});
   const msg=h("div",{class:"note",text:"Point the camera at the barcode, or type the number."});
-  const sel=h("select",{onchange:e=>scanType=e.target.value},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:`${e} ${n}`,selected:k===scanType})));
+  const sel=h("select",{onchange:e=>scanType=e.target.value},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:n,selected:k===scanType})));
   const go=async c=>{c=(typeof c==="string"?c:code.value).replace(/\D/g,"");if(!c)return;stopScan();msg.textContent="Looking it up…";await lookup(c,scanType)};
   open(h("div",{class:"row"},h("h1",{text:"Add item"}),h("button",{text:"Close",onclick:close})),
     h("label",{text:"Format"}),sel,h("label",{text:"Camera"}),video,msg,
@@ -217,18 +230,19 @@ const blank=t=>({id:crypto.randomUUID(),type:t,title:"",creator:"",publisher:"",
 function resize(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const s=Math.min(1,260/img.width),c=document.createElement("canvas");c.width=img.width*s;c.height=img.height*s;c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.75));URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(file)})}
 function edit(it,info){
   const f={...it},isNew=!items.some(x=>x.id===it.id);
-  const thumb=h("div",{class:"thumb"});const paint=()=>thumb.replaceChildren(f.cover?h("img",{src:f.cover,alt:"",referrerPolicy:"no-referrer"}):TYPES[f.type][1]);paint();
-  const file=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{if(e.target.files[0]){f.cover=await resize(e.target.files[0]);paint()}}});
+  const thumb=h("div",{class:"thumb"});const paint=()=>thumb.replaceChildren(f.cover?h("img",{src:f.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.replaceWith(ico(f.type))}):ico(f.type));paint();
+  const coverInp=h("input",{value:f.cover&&!f.cover.startsWith("data:")?f.cover:"",placeholder:"https://…",inputMode:"url",autocapitalize:"off",oninput:e=>{f.cover=e.target.value.trim();paint()}});
+  const file=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{if(e.target.files[0]){f.cover=await resize(e.target.files[0]);coverInp.value="";paint()}}});
   const fld=(k,l)=>[h("label",{text:l}),h("input",{value:f[k]||"",oninput:e=>f[k]=e.target.value})];
   const cl=()=>f.type==="book"?"Author":isFilm(f.type)?"Director":"Developer",pb=()=>f.type==="book"?"Publisher":isFilm(f.type)?"Studio":"Publisher";
   const lab=h("label",{text:cl()}),pl=h("label",{text:pb()});
-  const typeSel=h("select",{onchange:e=>{f.type=e.target.value;paint();lab.textContent=cl();pl.textContent=pb()}},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:`${e} ${n}`,selected:k===f.type})));
+  const typeSel=h("select",{onchange:e=>{f.type=e.target.value;paint();lab.textContent=cl();pl.textContent=pb()}},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:n,selected:k===f.type})));
   open(h("div",{class:"row"},h("h1",{text:isNew?"New item":"Edit item"}),h("button",{text:"Cancel",onclick:close})),
     info?h("div",{class:"note",text:info}):"",
     h("div",{class:"row",style:"margin-top:10px;align-items:flex-start"},thumb,h("div",{style:"flex:1"},
       h("button",{text:"📷 Cover photo",style:"width:100%",onclick:()=>file.click()}),file,
-      h("button",{class:"d",text:"Remove cover",style:"width:100%;margin-top:8px",onclick:()=>{f.cover="";paint()}}))),
-    h("label",{text:"Format"}),typeSel,...fld("title","Title"),
+      h("button",{class:"d",text:"Remove cover",style:"width:100%;margin-top:8px",onclick:()=>{f.cover="";coverInp.value="";paint()}}))),
+    h("label",{text:"Format"}),typeSel,...fld("title","Title"),h("label",{text:"Cover image URL (optional)"}),coverInp,
     lab,h("input",{value:f.creator,oninput:e=>f.creator=e.target.value}),
     pl,h("input",{value:f.publisher,oninput:e=>f.publisher=e.target.value}),
     h("div",{class:"two"},h("div",{},...fld("year","Year")),h("div",{},...fld("genre","Genre"))),
