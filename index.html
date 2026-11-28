@@ -43,6 +43,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:
 .thumb{width:90px;aspect-ratio:2/3;border-radius:8px;background:var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
 .thumb img{width:100%;height:100%;object-fit:cover}
 .cov svg,.thumb svg{width:44%;height:auto;color:var(--mut)}.chip svg{width:14px;height:14px;vertical-align:-2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag2{display:inline-flex;align-items:center;background:var(--line);border-radius:99px;padding:4px 4px 4px 12px;font-size:13px}.tag2 button{border:0;background:none;padding:0 8px;color:var(--mut);font-size:16px;line-height:1}
 </style>
 </head>
 <body>
@@ -69,13 +70,19 @@ snes:`<path ${E} d="M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7.2 2.4L14 14.5h-4l-.8.9A4
 nes:`<path ${E} d="M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6.2 9.5h1.6v1.7h1.7v1.6H7.8v1.7H6.2v-1.7H4.5v-1.6h1.7zM14 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm4.5 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z"/>`,
 gb:`<path ${E} d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM7.5 4.5v6h9v-6h-9zM8.4 13h1.2v1.2h1.2v1.2H9.6v1.2H8.4v-1.2H7.2v-1.2h1.2zM13.8 15a1 1 0 1 0 2 0a1 1 0 0 0-2 0zM16 13.6a1 1 0 1 0 2 0a1 1 0 0 0-2 0z"/>`};
 const ico=t=>{const d=document.createElement("div");d.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[t]}</svg>`;return d.firstChild};
+const fmts=t=>t==="book"?["Paperback","Hardcover"]:["dvd","bluray","uhd"].includes(t)?["Standard case","Steelbook","Part of a box"]:[];
 const isFilm=t=>["dvd","bluray","uhd"].includes(t),isGame=t=>["pc","snes","nes","gb"].includes(t);
 let items=[],filter="all";
 const $=s=>document.querySelector(s);
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e[k]=v}kids.flat().forEach(c=>e.append(c));return e};
 const cfg=()=>{try{return JSON.parse(localStorage.getItem("vcfg")||"{}")}catch{return{}}};
 const setCfg=o=>{try{localStorage.setItem("vcfg",JSON.stringify({...cfg(),...o}))}catch{}};
-const lsGet=()=>{try{return JSON.parse(localStorage.getItem("vault")||"[]")}catch{return[]}};
+const lsGet=()=>{try{return fixAll(JSON.parse(localStorage.getItem("vault")||"[]"))}catch{return[]}};
+const LN=(()=>{try{return new Intl.DisplayNames(["en"],{type:"language"})}catch{return null}})();
+const toTags=(v,lang)=>{const a=Array.isArray(v)?v:String(v||"").split(/[,;\/]+/);const out=[];for(let t of a){t=String(t).trim();if(!t)continue;if(lang&&LN&&/^[a-z]{2,3}(-[A-Za-z]{2})?$/.test(t)){try{t=LN.of(t)||t}catch{}}if(!out.some(x=>x.toLowerCase()===t.toLowerCase()))out.push(t)}return out};
+const fixAll=a=>(Array.isArray(a)?a:[]).map(i=>({...i,genre:toTags(i.genre),language:toTags(i.language,1)}));
+const GENRES=["Action","Adventure","Animation","Biography","Comedy","Crime","Documentary","Drama","Fantasy","History","Horror","Mystery","Non-fiction","Platformer","Puzzle","Racing","Romance","RPG","Sci-Fi","Shooter","Sports","Strategy","Thriller","Travel"];
+const LANGS=["English","Dutch","French","German","Spanish","Italian","Japanese"];
 const lsSet=()=>{try{localStorage.setItem("vault",JSON.stringify(items))}catch{}};
 const note=m=>{const t=h("div",{text:m,style:"position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;max-width:90%;text-align:center"});document.body.append(t);setTimeout(()=>t.remove(),3500)};
 let status="Local only";const setStatus=s=>{status=s;render()};
@@ -114,12 +121,12 @@ async function syncDown(interactive){
   const first=!cfg().linked;
   try{
     await auth(interactive);const d=await pull();
-    if(Array.isArray(d)){if(first){const ids=new Set(d.map(x=>x.id));items=[...d,...items.filter(x=>!ids.has(x.id))]}else items=d;lsSet();if(first)await push()}
+    if(Array.isArray(d)){if(first){const ids=new Set(d.map(x=>x.id));items=[...d,...items.filter(x=>!ids.has(x.id))]}else items=d;items=fixAll(items);lsSet();if(first)await push()}
     else await push();
     setStatus("Synced to Drive");
   }catch(e){setStatus(cfg().linked?"Drive offline — tap ⋯":"Local only");if(interactive)note("Couldn’t connect to Google Drive ("+e+")")}
 }
-function save(it){const i=items.findIndex(x=>x.id===it.id);i>=0?items[i]=it:items.push(it);lsSet();render();queueSync()}
+function save(it){it={...it,genre:toTags(it.genre),language:toTags(it.language,1)};const i=items.findIndex(x=>x.id===it.id);i>=0?items[i]=it:items.push(it);lsSet();render();queueSync()}
 function remove(id){items=items.filter(x=>x.id!==id);lsSet();render();queueSync()}
 
 /* ---------- lookups ---------- */
@@ -127,20 +134,32 @@ const jget=async u=>{const r=await fetch(u);if(!r.ok)throw r.status;return r.jso
 const yr=s=>((s||"").match(/\d{4}/)||[""])[0];
 const bookFrom=v=>({title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join(", "),publisher:v.publisher||"",year:yr(v.publishedDate),genre:(v.categories||[]).join(", "),language:v.language||"",cover:(v.imageLinks&&v.imageLinks.thumbnail||"").replace("http:","https:")});
 const clean=t=>t.replace(/[\(\[].*?[\)\]]/g,"").replace(/\b(blu-?ray|4k|uhd|dvd|ultra hd|steelbook|widescreen|region \d)\b/gi,"").replace(/\s+/g," ").trim();
+async function tmdbMovie(id){const k=cfg().tmdb;if(!k)throw"tmdb";
+  const d=await jget(`https://api.themoviedb.org/3/movie/${id}?api_key=${k}&append_to_response=credits`);
+  return{title:d.title,creator:(d.credits.crew||[]).filter(p=>p.job==="Director").map(p=>p.name).join(", "),publisher:(d.production_companies||[]).map(p=>p.name)[0]||"",year:yr(d.release_date),genre:(d.genres||[]).map(g=>g.name),language:(d.spoken_languages||[]).map(l=>l.english_name),cover:d.poster_path?"https://image.tmdb.org/t/p/w342"+d.poster_path:""}}
+async function rawgGame(id){const k=cfg().rawg;if(!k)throw"rawg";
+  const d=await jget(`https://api.rawg.io/api/games/${id}?key=${k}`);
+  return{title:d.name,creator:(d.developers||[]).map(x=>x.name).join(", "),publisher:(d.publishers||[]).map(x=>x.name).join(", "),year:yr(d.released),genre:(d.genres||[]).map(x=>x.name),cover:d.background_image||""}}
+async function fromUrl(u){
+  let m;const film=isFilm(scanType)?scanType:"bluray",game=isGame(scanType)?scanType:"pc";
+  if(m=u.match(/themoviedb\.org\/movie\/(\d+)/))return{type:film,fields:await tmdbMovie(m[1])};
+  if(m=u.match(/imdb\.com\/(?:[a-z-]+\/)?title\/(tt\d+)/)){const k=cfg().tmdb;if(!k)throw"tmdb";
+    const r=await jget(`https://api.themoviedb.org/3/find/${m[1]}?api_key=${k}&external_source=imdb_id`);
+    if(!r.movie_results||!r.movie_results[0])throw"notfound";return{type:film,fields:await tmdbMovie(r.movie_results[0].id)}}
+  if(m=u.match(/rawg\.io\/games\/([^\/?#]+)/))return{type:game,fields:await rawgGame(m[1])};
+  if(m=u.match(/books\.google\.[a-z.]+\/.*[?&]id=([\w-]+)/))return{type:"book",fields:bookFrom((await jget(`https://www.googleapis.com/books/v1/volumes/${m[1]}`)).volumeInfo)};
+  throw"unsupported";
+}
 async function candidates(q,type){
   const c=cfg();
   if(type==="book"){const g=await jget(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6`);
     return(g.items||[]).map(i=>{const f=bookFrom(i.volumeInfo);return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,fields:f}})}
   if(isFilm(type)){if(!c.tmdb)throw"tmdb";
     const s=await jget(`https://api.themoviedb.org/3/search/movie?api_key=${c.tmdb}&query=${encodeURIComponent(q)}`);
-    return s.results.slice(0,6).map(m=>({label:`${m.title} (${yr(m.release_date)})`,get:async()=>{
-      const d=await jget(`https://api.themoviedb.org/3/movie/${m.id}?api_key=${c.tmdb}&append_to_response=credits`);
-      return{title:d.title,creator:(d.credits.crew||[]).filter(p=>p.job==="Director").map(p=>p.name).join(", "),publisher:(d.production_companies||[]).map(p=>p.name)[0]||"",year:yr(d.release_date),genre:(d.genres||[]).map(g=>g.name).join(", "),language:d.original_language||"",cover:d.poster_path?"https://image.tmdb.org/t/p/w342"+d.poster_path:""}}}))}
+    return s.results.slice(0,6).map(m=>({label:`${m.title} (${yr(m.release_date)})`,get:()=>tmdbMovie(m.id)}))}
   if(isGame(type)){if(!c.rawg)throw"rawg";
     const s=await jget(`https://api.rawg.io/api/games?key=${c.rawg}&search=${encodeURIComponent(q)}&page_size=6&platforms=${PLAT[type]}`);
-    return s.results.map(m=>({label:`${m.name} (${yr(m.released)})`,get:async()=>{
-      const d=await jget(`https://api.rawg.io/api/games/${m.id}?key=${c.rawg}`);
-      return{title:d.name,creator:(d.developers||[]).map(x=>x.name).join(", "),publisher:(d.publishers||[]).map(x=>x.name).join(", "),year:yr(d.released),genre:(d.genres||[]).map(x=>x.name).join(", "),cover:d.background_image||""}}}))}
+    return s.results.map(m=>({label:`${m.name} (${yr(m.released)})`,get:()=>rawgGame(m.id)}))}
   return[];
 }
 const tryCover=u=>new Promise(r=>{const i=new Image();i.referrerPolicy="no-referrer";i.onload=()=>r(i.naturalWidth>1?u:"");i.onerror=()=>r("");i.src=u;setTimeout(()=>r(""),6000)});
@@ -181,13 +200,13 @@ function render(){
   const ch=$("#chips");ch.replaceChildren(h("button",{class:"chip"+(filter==="all"?" on":""),text:"All",onclick:()=>{filter="all";render()}}));
   for(const[k,[n,e]]of Object.entries(TYPES)){const c=items.filter(i=>i.type===k).length;if(c)ch.append(h("button",{class:"chip"+(filter===k?" on":""),onclick:()=>{filter=k;render()}},ico(k)," "+n+" "+c))}
   const q=$("#q").value.trim().toLowerCase();
-  const shown=items.filter(i=>(filter==="all"||i.type===filter)&&(!q||["title","creator","publisher","year","genre","code","notes"].some(f=>(i[f]||"").toLowerCase().includes(q)))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
+  const shown=items.filter(i=>(filter==="all"||i.type===filter)&&(!q||[i.title,i.creator,i.publisher,i.year,i.format,i.code,i.notes,...(i.genre||[]),...(i.language||[])].some(v=>(v||"").toLowerCase().includes(q)))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
   const L=$("#list");L.replaceChildren();
   if(!shown.length){L.append(h("div",{class:"empty",text:items.length?"Nothing matches your search.":"Your vault is empty. Tap + Add to scan your first item."}));return}
   const g=h("div",{class:"grid"});
   shown.forEach(i=>g.append(h("div",{class:"card",onclick:()=>edit(i)},
     h("div",{class:"cov"},i.cover?h("img",{src:i.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.replaceWith(ico(i.type))}):ico(i.type),h("span",{class:"tag",text:TYPES[i.type][0]})),
-    h("div",{class:"meta"},h("b",{text:i.title||"Untitled"}),h("span",{text:[i.creator,i.year].filter(Boolean).join(" · ")})))));
+    h("div",{class:"meta"},h("b",{text:i.title||"Untitled"}),h("span",{text:[i.creator,i.year,i.format].filter(Boolean).join(" · ")})))));
   L.append(g);
 }
 $("#q").addEventListener("input",render);
@@ -204,9 +223,15 @@ function addSheet(){
   const msg=h("div",{class:"note",text:"Point the camera at the barcode, or type the number."});
   const sel=h("select",{onchange:e=>scanType=e.target.value},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:n,selected:k===scanType})));
   const go=async c=>{c=(typeof c==="string"?c:code.value).replace(/\D/g,"");if(!c)return;stopScan();msg.textContent="Looking it up…";await lookup(c,scanType)};
+  const link=h("input",{placeholder:"https://www.themoviedb.org/movie/…",inputMode:"url",autocapitalize:"off",onkeydown:e=>e.key==="Enter"&&goLink()});
+  const goLink=async()=>{const u=link.value.trim();if(!u)return;msg.textContent="Importing…";
+    try{const isbn=u.match(/(97[89]\d{10})/);if(isbn){stopScan();return await lookup(isbn[1],"book")}
+      const r=await fromUrl(u);stopScan();edit({...blank(r.type),...r.fields},"Imported — please check the details.")}
+    catch(e){msg.textContent=e==="tmdb"||e==="rawg"?"Add your free "+(e==="tmdb"?"TMDB":"RAWG")+" API key under ⋯ first.":e==="unsupported"?"That link isn’t supported. Try TMDB, IMDb, RAWG or Google Books.":"Couldn’t import that link."}};
   open(h("div",{class:"row"},h("h1",{text:"Add item"}),h("button",{text:"Close",onclick:close})),
-    h("label",{text:"Format"}),sel,h("label",{text:"Camera"}),video,msg,
+    h("label",{text:"Media type"}),sel,h("label",{text:"Camera"}),video,msg,
     h("div",{class:"row"},code,h("button",{class:"p",text:"Look up",onclick:()=>go()})),
+    h("label",{text:"Or paste a link (TMDB, IMDb, RAWG, Google Books)"}),h("div",{class:"row"},link,h("button",{class:"p",text:"Import",onclick:goLink})),
     h("button",{style:"margin-top:14px;width:100%",text:"Search by title instead",onclick:()=>{stopScan();results(blank(scanType),"",scanType)}}),
     h("button",{style:"margin-top:8px;width:100%",text:"Enter manually",onclick:()=>{stopScan();edit(blank(scanType))}}));
   startScan(video,msg,go);
@@ -226,31 +251,61 @@ async function startScan(video,msg,go){
 }
 
 /* ---------- edit ---------- */
-const blank=t=>({id:crypto.randomUUID(),type:t,title:"",creator:"",publisher:"",year:"",genre:"",language:"",code:"",notes:"",cover:""});
+const blank=t=>({id:crypto.randomUUID(),type:t,title:"",creator:"",publisher:"",year:"",format:"",genre:[],language:[],code:"",notes:"",cover:""});
 function resize(file){return new Promise(res=>{const img=new Image();img.onload=()=>{const s=Math.min(1,260/img.width),c=document.createElement("canvas");c.width=img.width*s;c.height=img.height*s;c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.75));URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(file)})}
 function edit(it,info){
-  const f={...it},isNew=!items.some(x=>x.id===it.id);
+  const f={...it,genre:toTags(it.genre),language:toTags(it.language,1)},isNew=!items.some(x=>x.id===it.id);
   const thumb=h("div",{class:"thumb"});const paint=()=>thumb.replaceChildren(f.cover?h("img",{src:f.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.replaceWith(ico(f.type))}):ico(f.type));paint();
   const coverInp=h("input",{value:f.cover&&!f.cover.startsWith("data:")?f.cover:"",placeholder:"https://…",inputMode:"url",autocapitalize:"off",oninput:e=>{f.cover=e.target.value.trim();paint()}});
   const file=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{if(e.target.files[0]){f.cover=await resize(e.target.files[0]);coverInp.value="";paint()}}});
   const fld=(k,l)=>[h("label",{text:l}),h("input",{value:f[k]||"",oninput:e=>f[k]=e.target.value})];
   const cl=()=>f.type==="book"?"Author":isFilm(f.type)?"Director":"Developer",pb=()=>f.type==="book"?"Publisher":isFilm(f.type)?"Studio":"Publisher";
   const lab=h("label",{text:cl()}),pl=h("label",{text:pb()});
-  const typeSel=h("select",{onchange:e=>{f.type=e.target.value;paint();lab.textContent=cl();pl.textContent=pb()}},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:n,selected:k===f.type})));
+  const typeSel=h("select",{onchange:e=>{f.type=e.target.value;paint();lab.textContent=cl();pl.textContent=pb();drawFmt()}},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:n,selected:k===f.type})));
+  const fmtBox=h("div");
+  const drawFmt=()=>{const o=fmts(f.type);if(!o.includes(f.format))f.format="";fmtBox.replaceChildren(...(o.length?[h("label",{text:"Format"}),h("select",{onchange:e=>f.format=e.target.value},h("option",{value:"",text:"—"}),...o.map(x=>h("option",{value:x,text:x,selected:x===f.format})))]:[]))};drawFmt();
   open(h("div",{class:"row"},h("h1",{text:isNew?"New item":"Edit item"}),h("button",{text:"Cancel",onclick:close})),
     info?h("div",{class:"note",text:info}):"",
     h("div",{class:"row",style:"margin-top:10px;align-items:flex-start"},thumb,h("div",{style:"flex:1"},
       h("button",{text:"📷 Cover photo",style:"width:100%",onclick:()=>file.click()}),file,
       h("button",{class:"d",text:"Remove cover",style:"width:100%;margin-top:8px",onclick:()=>{f.cover="";coverInp.value="";paint()}}))),
-    h("label",{text:"Format"}),typeSel,...fld("title","Title"),h("label",{text:"Cover image URL (optional)"}),coverInp,
+    h("label",{text:"Media type"}),typeSel,fmtBox,...fld("title","Title"),h("label",{text:"Cover image URL (optional)"}),coverInp,
     lab,h("input",{value:f.creator,oninput:e=>f.creator=e.target.value}),
     pl,h("input",{value:f.publisher,oninput:e=>f.publisher=e.target.value}),
-    h("div",{class:"two"},h("div",{},...fld("year","Year")),h("div",{},...fld("genre","Genre"))),
-    h("div",{class:"two"},h("div",{},...fld("language","Language")),h("div",{},...fld("code","Barcode"))),
+    h("div",{class:"two"},h("div",{},...fld("year","Year")),h("div",{},...fld("code","Barcode"))),
+    ...tagEditor(f,"genre","Genres",GENRES),...tagEditor(f,"language","Languages",LANGS),
     h("label",{text:"Notes"}),h("textarea",{rows:3,value:f.notes||"",oninput:e=>f.notes=e.target.value}),
     h("div",{class:"row",style:"margin-top:18px"},
       isNew?"":h("button",{class:"d",text:"Delete",onclick:e=>{const b=e.currentTarget;if(b.dataset.armed){remove(f.id);close()}else{b.dataset.armed="1";b.textContent="Tap again to confirm";setTimeout(()=>{b.dataset.armed="";b.textContent="Delete"},4000)}}}),
       h("button",{class:"p",style:"flex:1",text:isNew?"Add to vault":"Save",onclick:()=>{save(f);close()}})));
+}
+
+/* ---------- tags ---------- */
+function tagEditor(f,k,label,defs){
+  const wrap=h("div",{class:"tags"}),inp=h("input",{placeholder:"Type and press Enter",enterKeyHint:"done"}),dl=h("datalist",{id:"dl-"+k});
+  [...new Set([...defs,...items.flatMap(i=>i[k]||[])])].sort().forEach(t=>dl.append(h("option",{value:t})));
+  inp.setAttribute("list","dl-"+k);
+  const draw=()=>wrap.replaceChildren(...f[k].map(t=>h("span",{class:"tag2"},t,h("button",{type:"button",text:"×","aria-label":"Remove "+t,onclick:()=>{f[k]=f[k].filter(x=>x!==t);draw()}}))));
+  const add=()=>{const v=inp.value.trim();inp.value="";if(v&&!f[k].some(x=>x.toLowerCase()===v.toLowerCase()))f[k]=[...f[k],v];draw()};
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===","){e.preventDefault();add()}});
+  inp.addEventListener("change",add);draw();
+  return[h("label",{text:label}),wrap,h("div",{class:"row",style:"margin-top:6px"},inp,h("button",{type:"button",text:"Add",onclick:add})),dl];
+}
+function retag(k,from,to){to=to.trim();items=items.map(i=>{if(!(i[k]||[]).includes(from))return i;const a=i[k].filter(x=>x!==from);if(to&&!a.some(x=>x.toLowerCase()===to.toLowerCase()))a.push(to);return{...i,[k]:a}});lsSet();render();queueSync();tagsSheet()}
+function tagsSheet(){
+  const body=[];
+  for(const[k,l]of[["genre","Genres"],["language","Languages"]]){
+    const n={};items.forEach(i=>(i[k]||[]).forEach(t=>n[t]=(n[t]||0)+1));
+    body.push(h("label",{text:l}));
+    const names=Object.keys(n).sort((a,b)=>a.localeCompare(b));
+    if(!names.length)body.push(h("div",{class:"note",text:"No tags yet."}));
+    names.forEach(t=>{const inp=h("input",{value:t});
+      body.push(h("div",{class:"row",style:"margin-top:6px"},inp,h("span",{class:"note",text:n[t]+"×"}),
+        h("button",{text:"Save",onclick:()=>{if(inp.value.trim()!==t)retag(k,t,inp.value)}}),
+        h("button",{class:"d",text:"✕",onclick:e=>{const b=e.currentTarget;if(b.dataset.armed)retag(k,t,"");else{b.dataset.armed="1";b.textContent="Sure?";setTimeout(()=>{b.dataset.armed="";b.textContent="✕"},3000)}}})))});
+  }
+  open(h("div",{class:"row"},h("h1",{text:"Genres & languages"}),h("button",{text:"Close",onclick:close})),
+    h("p",{class:"note",text:"Rename a tag and tap Save to change it on every item. Renaming to an existing tag merges them."}),...body);
 }
 
 /* ---------- settings ---------- */
@@ -263,7 +318,8 @@ function settings(){
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{await syncDown(true);close()}}),
     ...mk("tmdb","TMDB API key (movies)","free at themoviedb.org"),
     ...mk("rawg","RAWG API key (games)","free at rawg.io/apidocs"),
-    h("button",{style:"width:100%;margin-top:18px",text:"Export JSON",onclick:()=>{const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify(items,null,1)],{type:"application/json"})),download:"media-vault.json"});document.body.append(a);a.click();a.remove()}}),
+    h("button",{style:"width:100%;margin-top:18px",text:"Manage genres & languages",onclick:tagsSheet}),
+    h("button",{style:"width:100%;margin-top:8px",text:"Export JSON",onclick:()=>{const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify(items,null,1)],{type:"application/json"})),download:"media-vault.json"});document.body.append(a);a.click();a.remove()}}),
     h("button",{style:"width:100%;margin-top:8px",text:"Import JSON",onclick:()=>inp.click()}),inp);
 }
 $("#add").onclick=addSheet;$("#menuBtn").onclick=settings;
