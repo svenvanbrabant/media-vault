@@ -77,13 +77,13 @@ const $=s=>document.querySelector(s);
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e[k]=v}kids.flat().forEach(c=>e.append(c));return e};
 const cfg=()=>{try{return JSON.parse(localStorage.getItem("vcfg")||"{}")}catch{return{}}};
 const setCfg=o=>{try{localStorage.setItem("vcfg",JSON.stringify({...cfg(),...o}))}catch{}};
-const lsGet=()=>{try{return fixAll(JSON.parse(localStorage.getItem("vault")||"[]"))}catch{return[]}};
+const lsGet=()=>{if(cfg().gate)return[];try{return fixAll(JSON.parse(localStorage.getItem("vault")||"[]"))}catch{return[]}};
 const LN=(()=>{try{return new Intl.DisplayNames(["en"],{type:"language"})}catch{return null}})();
 const toTags=(v,lang)=>{const a=Array.isArray(v)?v:String(v||"").split(/[,;\/]+/);const out=[];for(let t of a){t=String(t).trim();if(!t)continue;if(lang&&LN&&/^[a-z]{2,3}(-[A-Za-z]{2})?$/.test(t)){try{t=LN.of(t)||t}catch{}}if(!out.some(x=>x.toLowerCase()===t.toLowerCase()))out.push(t)}return out};
 const fixAll=a=>(Array.isArray(a)?a:[]).map(i=>({...i,genre:toTags(i.genre),language:toTags(i.language,1)}));
 const GENRES=["Action","Adventure","Animation","Biography","Comedy","Crime","Documentary","Drama","Fantasy","History","Horror","Mystery","Non-fiction","Platformer","Puzzle","Racing","Romance","RPG","Sci-Fi","Shooter","Sports","Strategy","Thriller","Travel"];
 const LANGS=["English","Dutch","French","German","Spanish","Italian","Japanese"];
-const lsSet=()=>{try{localStorage.setItem("vault",JSON.stringify(items))}catch{}};
+const lsSet=()=>{try{if(cfg().gate)localStorage.removeItem("vault");else localStorage.setItem("vault",JSON.stringify(items))}catch{}};
 const note=m=>{const t=h("div",{text:m,style:"position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;max-width:90%;text-align:center"});document.body.append(t);setTimeout(()=>t.remove(),3500)};
 let status="Local only";const setStatus=s=>{status=s;render()};
 
@@ -99,13 +99,33 @@ async function auth(interactive){
     error_callback:e=>no(e.type||"auth")}).requestAccessToken({prompt:interactive?"":"none"}));
 }
 async function drive(url,opt={}){const t=await auth(false);const r=await fetch(url,{...opt,headers:{Authorization:"Bearer "+t,...(opt.headers||{})}});if(!r.ok)throw r.status;return r}
-async function pull(){
+const useGH=()=>cfg().backend==="github"&&cfg().ghToken&&cfg().ghRepo;
+const syncName=()=>"Synced to "+(useGH()?"GitHub":"Drive");
+let ghSha=null;
+const ghH=()=>({Authorization:"Bearer "+cfg().ghToken,Accept:"application/vnd.github+json"});
+const ghUrl=()=>`https://api.github.com/repos/${cfg().ghRepo.trim()}/contents/media-vault.json`;
+async function ghPull(){
+  const r=await fetch(ghUrl(),{headers:ghH(),cache:"no-store"});
+  if(r.status===404){ghSha=null;return null}
+  if(!r.ok)throw r.status;
+  const j=await r.json();ghSha=j.sha;let b=j.content;
+  if(!b){const bl=await fetch(j.git_url,{headers:ghH()});if(!bl.ok)throw bl.status;b=(await bl.json()).content}
+  return JSON.parse(decodeURIComponent(escape(atob(b.replace(/\s/g,"")))));
+}
+async function ghPush(retry){
+  const body={message:"Update catalog",content:btoa(unescape(encodeURIComponent(JSON.stringify(items,null,1))))};if(ghSha)body.sha=ghSha;
+  const r=await fetch(ghUrl(),{method:"PUT",headers:{...ghH(),"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if((r.status===409||r.status===422)&&!retry){await ghPull();return ghPush(true)}
+  if(!r.ok)throw r.status;
+  ghSha=(await r.json()).content.sha;setCfg({ghSeen:1});
+}
+async function pull(){if(useGH())return ghPull();
   const q=encodeURIComponent("name='media-vault.json' and trashed=false");
   const j=await(await drive(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();
   fileId=j.files&&j.files[0]?j.files[0].id:null;
   return fileId?await(await drive(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)).json():null;
 }
-async function push(){
+async function push(){if(useGH())return ghPush();
   const body=JSON.stringify(items);
   if(fileId){await drive(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body});return}
   const b="vault"+Date.now();
@@ -114,17 +134,17 @@ async function push(){
   fileId=j.id;
 }
 function queueSync(){
-  if(!cfg().linked)return;setStatus("Saving…");clearTimeout(timer);
-  timer=setTimeout(async()=>{try{await push();setStatus("Synced to Drive")}catch{setStatus("Drive sync failed — tap ⋯")}},900);
+  if(!cfg().linked&&!useGH())return;setStatus("Saving…");clearTimeout(timer);
+  timer=setTimeout(async()=>{try{await push();setStatus(syncName())}catch{setStatus("Sync failed — tap ⋯")}},900);
 }
 async function syncDown(interactive){
-  const first=!cfg().linked;
+  const first=useGH()?!cfg().ghSeen:!cfg().linked;
   try{
-    await auth(interactive);const d=await pull();
+    if(!useGH())await auth(interactive);const d=await pull();
     if(Array.isArray(d)){if(first){const ids=new Set(d.map(x=>x.id));items=[...d,...items.filter(x=>!ids.has(x.id))]}else items=d;items=fixAll(items);lsSet();if(first)await push()}
     else await push();
-    setStatus("Synced to Drive");
-  }catch(e){setStatus(cfg().linked?"Drive offline — tap ⋯":"Local only");if(interactive)note("Couldn’t connect to Google Drive ("+e+")")}
+    setStatus(syncName());
+  }catch(e){setStatus(cfg().linked||useGH()?"Sync offline — tap ⋯":"Local only");if(interactive)note("Couldn’t connect ("+e+")"+(e===401?" — check your token":e===404?" — check the repo name and token access":""))}
 }
 function save(it){it={...it,genre:toTags(it.genre),language:toTags(it.language,1)};const i=items.findIndex(x=>x.id===it.id);i>=0?items[i]=it:items.push(it);lsSet();render();queueSync()}
 function remove(id){items=items.filter(x=>x.id!==id);lsSet();render();queueSync()}
@@ -308,14 +328,36 @@ function tagsSheet(){
     h("p",{class:"note",text:"Rename a tag and tap Save to change it on every item. Renaming to an existing tag merges them."}),...body);
 }
 
+/* ---------- sign-in lock ---------- */
+let lockEl=null;
+function showLock(){
+  if(!lockEl){lockEl=h("div",{class:"sheet",style:"z-index:40;align-items:center;justify-content:center;text-align:center"});document.body.append(lockEl)}
+  const m=h("div",{class:"note"});
+  lockEl.replaceChildren(h("div",{style:"max-width:320px;margin:auto"},h("h1",{text:"Media Vault"}),h("p",{class:"note",text:"Sign in with Google to open your collection."}),
+    h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Sign in with Google",onclick:async()=>{m.textContent="Signing in…";await syncDown(true);if(token&&Date.now()<exp)hideLock();else m.textContent="Sign-in didn’t complete. Try again."}}),m));
+  lockEl.style.display="flex";
+}
+const hideLock=()=>{if(lockEl)lockEl.style.display="none"};
+function signOut(){
+  try{if(token&&window.google)google.accounts.oauth2.revoke(token)}catch{}
+  token=null;exp=0;fileId=null;items=[];setCfg({linked:0});lsSet();render();close();showLock();
+}
+
 /* ---------- settings ---------- */
 function settings(){
-  const c=cfg();const mk=(k,l,ph)=>[h("label",{text:l}),h("input",{value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
+  const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
     h("p",{class:"note",text:"Status: "+status}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
-    h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{await syncDown(true);close()}}),
+    h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
+    h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
+    c.gate?h("button",{class:"d",style:"width:100%;margin-top:8px",text:"Sign out & lock now",onclick:signOut}):"",
+    h("p",{class:"note",text:"With the lock on, your collection is only loaded after you sign in with Google and isn’t kept on this device."}),
+    h("label",{text:"Or sync with a private GitHub repo"}),
+    ...mk("ghRepo","Data repo (owner/name)","svenvanbrabant/media-vault-data"),
+    ...mk("ghToken","Fine-grained access token","github_pat_…","password"),
+    h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Use GitHub for sync",onclick:async()=>{setCfg({backend:"github"});await syncDown(true);close()}}),
     ...mk("tmdb","TMDB API key (movies)","free at themoviedb.org"),
     ...mk("rawg","RAWG API key (games)","free at rawg.io/apidocs"),
     h("button",{style:"width:100%;margin-top:18px",text:"Manage genres & languages",onclick:tagsSheet}),
@@ -324,7 +366,8 @@ function settings(){
 }
 $("#add").onclick=addSheet;$("#menuBtn").onclick=settings;
 items=lsGet();render();
-if(cfg().linked&&cfg().clientId)syncDown(false);
+if(cfg().gate&&cfg().clientId&&!useGH()){showLock();syncDown(false).then(()=>{if(token&&Date.now()<exp)hideLock()})}
+else if(useGH()||(cfg().linked&&cfg().clientId))syncDown(false);
 </script>
 </body>
 </html>

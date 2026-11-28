@@ -20,3 +20,8 @@ The app only requests the `drive.file` scope, so it can only see the file it cre
 - Movies: free key from themoviedb.org (Settings → API).
 - Games: free key from rawg.io/apidocs.
 Books need no key.
+
+## Optional: sync with GitHub instead of Google Drive
+1. Create a **private** repo (e.g. `media-vault-data`) with "Add a README" ticked. Keep it separate from the public site repo, otherwise your collection would be public.
+2. GitHub → Settings → Developer settings → Fine-grained tokens → generate a token. Repository access: only that repo. Permissions: **Contents → Read and write**.
+3. In the app: ⋯ → enter `owner/repo` and the token → **Use GitHub for sync**. Repeat on each device (the token is stored in that browser only).
