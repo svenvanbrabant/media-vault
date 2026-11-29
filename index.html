@@ -89,7 +89,7 @@ let status="Local only";const setStatus=s=>{status=s;render()};
 
 /* ---------- Google Drive sync ---------- */
 let token=null,exp=0,fileId=null,timer=0;
-const gsiReady=()=>new Promise(r=>{const t=setInterval(()=>{if(window.google&&google.accounts){clearInterval(t);r()}},200);setTimeout(()=>{clearInterval(t);r()},8000)});
+const gsiReady=()=>window.google&&google.accounts?Promise.resolve():new Promise(r=>{const t=setInterval(()=>{if(window.google&&google.accounts){clearInterval(t);r()}},200);setTimeout(()=>{clearInterval(t);r()},8000)});
 async function auth(interactive){
   if(token&&Date.now()<exp)return token;
   const cid=cfg().clientId;if(!cid)throw"noclient";
