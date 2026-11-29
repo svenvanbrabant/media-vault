@@ -81,7 +81,7 @@ snes:`<path ${E} d="M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7.2 2.4L14 14.5h-4l-.8.9A4
 nes:`<path ${E} d="M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6.2 9.5h1.6v1.7h1.7v1.6H7.8v1.7H6.2v-1.7H4.5v-1.6h1.7zM14 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm4.5 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z"/>`,
 gb:`<path ${E} d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM7.5 4.5v6h9v-6h-9zM8.4 13h1.2v1.2h1.2v1.2H9.6v1.2H8.4v-1.2H7.2v-1.2h1.2zM13.8 15a1 1 0 1 0 2 0a1 1 0 0 0-2 0zM16 13.6a1 1 0 1 0 2 0a1 1 0 0 0-2 0z"/>`};
 const ico=t=>{const d=document.createElement("div");d.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[t]}</svg>`;return d.firstChild};
-const fmts=t=>t==="book"?["Paperback","Hardcover"]:["dvd","bluray","uhd"].includes(t)?["Standard case","Steelbook","Part of a box"]:["pc","snes","nes","n64","gb"].includes(t)?["Cartridge","Cartridge with box","Disc","Disc with big box","Disc with standard case","Disc with steelbook case","Digital"]:["cd","vinyl"].includes(t)?["Single","Album"]:[];
+const fmts=t=>t==="book"?["Paperback","Hardcover"]:["dvd","bluray","uhd"].includes(t)?["Standard case","Steelbook","Part of a box"]:["pc","snes","nes","n64","gb"].includes(t)?["Cartridge","Cartridge with box","Disc","Disc with big box","Disc with standard case","Disc with steelbook case","Digital"]:["cd","vinyl"].includes(t)?["Single","Maxi Single","Album"]:[];
 const isFilm=t=>["dvd","bluray","uhd"].includes(t),isGame=t=>["pc","snes","nes","n64","gb"].includes(t),isMusic=t=>["cd","vinyl"].includes(t);
 let items=[],filter="all";
 const $=s=>document.querySelector(s);
@@ -387,7 +387,7 @@ function signOut(){
 async function importDiscogs(btn){
   const c=cfg(),u=(c.discogsUser||"").trim();if(!u){note("Enter your Discogs username first");return}
   const tok=c.discogsToken?"&token="+encodeURIComponent(c.discogsToken.trim()):"";
-  const label=btn.textContent;let page=1,pages=1,added=0,skipped=0;const have=new Set(items.map(i=>i.id));
+  const label=btn.textContent;let page=1,pages=1,added=0,skipped=0,fixed=0;const have=new Set(items.map(i=>i.id));
   try{
     while(page<=pages){
       btn.textContent=`Importing… page ${page}/${pages}`;
@@ -398,16 +398,14 @@ async function importDiscogs(btn){
         const b=x.basic_information||{},f=(b.formats||[])[0]||{},id="d-"+b.id+"-"+x.instance_id;
         const type=f.name==="Vinyl"?"vinyl":f.name==="CD"?"cd":null;
         if(!type){skipped++;continue}
-        if(have.has(id))continue;
-        const d=f.descriptions||[];
-        const fmt=d.includes("Single")||d.includes('7"')?"Single":d.some(v=>["Album","LP","EP","Compilation","Mini-Album"].includes(v))?"Album":"";
+        const d=f.descriptions||[];const fmt=d.includes("Maxi-Single")||(d.includes('12"')&&d.includes("Single"))?"Maxi Single":d.includes("Single")||d.includes('7"')?"Single":d.some(v=>["Album","LP","EP","Compilation","Mini-Album"].includes(v))?"Album":"";if(have.has(id)){const ex=items.find(i=>i.id===id);if(ex&&fmt==="Maxi Single"&&ex.format!==fmt){ex.format=fmt;fixed++}continue}
         const img=b.cover_image||b.thumb||"";
         items.push({...blank(type),id,title:b.title||"",creator:(b.artists||[]).map(a=>a.name.replace(/\s\(\d+\)$/,"")).join(", "),publisher:((b.labels||[])[0]||{}).name||"",year:b.year?String(b.year):"",format:fmt,genre:toTags([...(b.genres||[]),...(b.styles||[])]),cover:/^https?:/.test(img)&&!img.includes("spacer.gif")?img:""});
         have.add(id);added++;
       }
       page++;
     }
-    note(`Imported ${added} item${added===1?"":"s"}${skipped?` (${skipped} skipped: not CD or vinyl)`:""}`);
+    note(`Imported ${added} item${added===1?"":"s"}${fixed?` · ${fixed} set to Maxi Single`:""}${skipped?` (${skipped} skipped: not CD or vinyl)`:""}`);
   }catch(e){note(e==="user"?"Discogs user not found":e==="private"?"Collection is private — add a Discogs token":e==="limit"?"Discogs rate limit — try again in a minute":"Discogs import failed ("+e+")")}
   lsSet();render();queueSync();btn.textContent=label;
 }
@@ -417,7 +415,7 @@ function settings(){
   const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
-    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29f"}),
+    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29g"}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
     h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
