@@ -29,7 +29,7 @@ main{padding:12px 14px 90px;max-width:900px;margin:0 auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px}
 .card{background:var(--card);border:0;border-radius:14px;overflow:hidden;cursor:pointer}
 .cov{aspect-ratio:2/3;background:var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px;position:relative}
-.cov img{width:100%;height:100%;object-fit:cover}
+.cov{overflow:hidden}.cov img{position:absolute;inset:0;width:100%;height:100%}.cov img.blur{object-fit:cover;filter:blur(14px) brightness(.8);transform:scale(1.25)}.cov img.fg{object-fit:contain}
 .tag{position:absolute;top:6px;right:6px;background:var(--bg);color:var(--acc);font-size:10px;padding:2px 7px;border-radius:6px;font-weight:600}
 .meta{padding:8px 2px 0}.meta b{display:block;font-size:14px;line-height:1.25}.meta span{font-size:12px;color:var(--mut)}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:14px 20px;border-radius:99px;box-shadow:0 4px 14px #0004;z-index:6}
@@ -41,7 +41,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:
 .note{font-size:13px;color:var(--mut);margin:8px 0}
 .empty{text-align:center;color:var(--mut);padding:60px 10px}
 .thumb{width:90px;aspect-ratio:2/3;border-radius:8px;background:var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
-.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb img{width:100%;height:100%;object-fit:contain}
 .cov svg,.thumb svg{width:44%;height:auto;color:var(--mut)}.chip svg{width:14px;height:14px;vertical-align:-2px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tag2{display:inline-flex;align-items:center;background:var(--line);border-radius:99px;padding:4px 4px 4px 12px;font-size:13px}.tag2 button{border:0;background:none;padding:0 8px;color:var(--mut);font-size:16px;line-height:1}
 .dh{position:relative;min-height:300px;overflow:hidden;color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;background:linear-gradient(135deg,#2c3550,#1a1d27)}
@@ -50,7 +50,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:
 .dtop,.dp,.db{max-width:620px;margin-left:auto;margin-right:auto;width:100%}.dtop{display:flex;justify-content:space-between}
 .dtop button{background:#0007;color:#fff;border-color:#fff3;display:inline-flex;align-items:center;gap:6px}
 .dp{display:flex;gap:16px;align-items:flex-end}.dp h2{margin:0;font-size:24px;line-height:1.15;letter-spacing:-.02em}.dp .sub{opacity:.85;font-size:14px;margin-top:6px}
-.poster{width:120px;aspect-ratio:2/3;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px #0009;background:var(--line);flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut)}.poster img{width:100%;height:100%;object-fit:cover}.poster svg{width:44%}
+.poster{border-radius:12px;overflow:hidden;box-shadow:0 8px 24px #0009;background:var(--line);flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut)}.poster img{display:block;width:auto;height:auto;max-width:160px;max-height:220px}.poster.ph{width:120px;aspect-ratio:2/3}.poster svg{width:44%}
 .db{padding:16px 16px 0}.kv{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}.kv .k{font-size:12px;color:var(--mut)}.kv .v{font-size:15px}
 </style>
 </head>
@@ -65,10 +65,13 @@ video{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:
 <div id="sheet" class="sheet" hidden></div>
 
 <script>
-const TYPES={book:["Book","📚"],dvd:["DVD","💿"],bluray:["Blu-ray","🔵"],uhd:["4K Blu-ray","✨"],pc:["PC game","🖥️"],snes:["SNES","🎮"],nes:["NES","🕹️"],gb:["Game Boy","🎲"]};
-const PLAT={pc:"4",snes:"79",nes:"49",gb:"26"};
+const TYPES={book:["Book","📚"],dvd:["DVD","💿"],bluray:["Blu-ray","🔵"],uhd:["4K Blu-ray","✨"],pc:["PC game","🖥️"],snes:["SNES","🎮"],nes:["NES","🕹️"],n64:["Nintendo 64","🎮"],gb:["Game Boy","🎲"],cd:["CD","💿"],vinyl:["Vinyl","🎵"]};
+const PLAT={pc:"4",snes:"79",nes:"49",n64:"83",gb:"26"};
 const E='fill-rule="evenodd"';
 const ICONS={
+n64:`<path ${E} d="M5 3h14a1 1 0 0 1 1 1v13l-2 3H6l-2-3V4a1 1 0 0 1 1-1zM7 5.5v6h10v-6H7zM8 15h8v1.5H8z"/>`,
+cd:`<path ${E} d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM12 8.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7zM12 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2z"/>`,
+vinyl:`<path ${E} d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM12 4.6a7.4 7.4 0 1 1 0 14.8a7.4 7.4 0 0 1 0-14.8zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 11.2a.8.8 0 1 1 0 1.6a.8.8 0 0 1 0-1.6z"/>`,
 book:`<path ${E} d="M6 2h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6v3h8V6H8z"/>`,
 dvd:`<path ${E} d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM12 10a2 2 0 1 1 0 4a2 2 0 0 1 0-4z"/>`,
 bluray:`<path ${E} d="M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM12 5a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11zM12 10a2 2 0 1 1 0 4a2 2 0 0 1 0-4z"/>`,
@@ -78,8 +81,8 @@ snes:`<path ${E} d="M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7.2 2.4L14 14.5h-4l-.8.9A4
 nes:`<path ${E} d="M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6.2 9.5h1.6v1.7h1.7v1.6H7.8v1.7H6.2v-1.7H4.5v-1.6h1.7zM14 11a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3zm4.5 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3z"/>`,
 gb:`<path ${E} d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM7.5 4.5v6h9v-6h-9zM8.4 13h1.2v1.2h1.2v1.2H9.6v1.2H8.4v-1.2H7.2v-1.2h1.2zM13.8 15a1 1 0 1 0 2 0a1 1 0 0 0-2 0zM16 13.6a1 1 0 1 0 2 0a1 1 0 0 0-2 0z"/>`};
 const ico=t=>{const d=document.createElement("div");d.innerHTML=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICONS[t]}</svg>`;return d.firstChild};
-const fmts=t=>t==="book"?["Paperback","Hardcover"]:["dvd","bluray","uhd"].includes(t)?["Standard case","Steelbook","Part of a box"]:[];
-const isFilm=t=>["dvd","bluray","uhd"].includes(t),isGame=t=>["pc","snes","nes","gb"].includes(t);
+const fmts=t=>t==="book"?["Paperback","Hardcover"]:["dvd","bluray","uhd"].includes(t)?["Standard case","Steelbook","Part of a box"]:["pc","snes","nes","n64","gb"].includes(t)?["Cartridge","Cartridge with box","Disc","Disc with big box","Disc with standard case","Disc with steelbook case","Digital"]:["cd","vinyl"].includes(t)?["Single","Album"]:[];
+const isFilm=t=>["dvd","bluray","uhd"].includes(t),isGame=t=>["pc","snes","nes","n64","gb"].includes(t),isMusic=t=>["cd","vinyl"].includes(t);
 let items=[],filter="all";
 const $=s=>document.querySelector(s);
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e[k]=v}kids.flat().forEach(c=>e.append(c));return e};
@@ -89,7 +92,7 @@ const lsGet=()=>{if(cfg().gate)return[];try{return fixAll(JSON.parse(localStorag
 const LN=(()=>{try{return new Intl.DisplayNames(["en"],{type:"language"})}catch{return null}})();
 const toTags=(v,lang)=>{const a=Array.isArray(v)?v:String(v||"").split(/[,;\/]+/);const out=[];for(let t of a){t=String(t).trim();if(!t)continue;if(lang&&LN&&/^[a-z]{2,3}(-[A-Za-z]{2})?$/.test(t)){try{t=LN.of(t)||t}catch{}}if(!out.some(x=>x.toLowerCase()===t.toLowerCase()))out.push(t)}return out};
 const fixAll=a=>(Array.isArray(a)?a:[]).map(i=>({...i,genre:toTags(i.genre),language:toTags(i.language,1)}));
-const GENRES=["Action","Adventure","Animation","Biography","Comedy","Crime","Documentary","Drama","Fantasy","History","Horror","Mystery","Non-fiction","Platformer","Puzzle","Racing","Romance","RPG","Sci-Fi","Shooter","Sports","Strategy","Thriller","Travel"];
+const GENRES=["Action","Adventure","Animation","Biography","Comedy","Crime","Documentary","Drama","Fantasy","History","Horror","Mystery","Non-fiction","Platformer","Puzzle","Racing","Romance","RPG","Sci-Fi","Shooter","Sports","Strategy","Thriller","Travel","Rock","Pop","Jazz","Classical","Electronic","Hip Hop","Metal","Folk","Soul","Funk","Reggae","Blues","Country","Soundtrack","Indie"];
 const LANGS=["English","Dutch","French","German","Spanish","Italian","Japanese"];
 const lsSet=()=>{try{if(cfg().gate)localStorage.removeItem("vault");else localStorage.setItem("vault",JSON.stringify(items))}catch{}};
 const note=m=>{const t=h("div",{text:m,style:"position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;max-width:90%;text-align:center"});document.body.append(t);setTimeout(()=>t.remove(),3500)};
@@ -183,6 +186,12 @@ async function fromUrl(u){
 }
 async function candidates(q,type){
   const c=cfg();
+  if(isMusic(type)){
+    const qq=q.includes(":")?q:`release:(${q}) OR artist:(${q})`;
+    const r=await jget(`https://musicbrainz.org/ws/2/release/?query=${encodeURIComponent(qq)}&fmt=json&limit=8`);
+    return(r.releases||[]).map(x=>{const pt=(x["release-group"]||{})["primary-type"]||"";
+      const f={title:x.title,creator:(x["artist-credit"]||[]).map(a=>a.name+(a.joinphrase||"")).join("").trim(),publisher:(((x["label-info"]||[])[0]||{}).label||{}).name||"",year:yr(x.date),genre:(x.tags||[]).map(t=>t.name).slice(0,4),format:/single/i.test(pt)?"Single":pt?"Album":"",code:x.barcode||""};
+      return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,get:async()=>({...f,cover:await tryCover(`https://coverartarchive.org/release/${x.id}/front-250`)})}})}
   if(type==="book"){const g=await jget(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6`);
     return(g.items||[]).map(i=>{const f=bookFrom(i.volumeInfo);return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,fields:f}})}
   if(isFilm(type)){if(!c.tmdb)throw"tmdb";
@@ -204,7 +213,7 @@ async function lookup(c,type){
         if(o)f={title:o.title+(o.subtitle?": "+o.subtitle:""),creator:(o.authors||[]).map(a=>a.name).join(", "),publisher:(o.publishers||[]).map(p=>p.name).join(", "),year:yr(o.publish_date),genre:(o.subjects||[]).slice(0,2).map(s=>s.name).join(", "),cover:(o.cover&&o.cover.medium)||""}}catch{}}
       if(f){if(!f.cover)f.cover=await tryCover(`https://covers.openlibrary.org/b/isbn/${c}-M.jpg?default=false`);return edit({...base,...f},"Imported — please check the details.")}
     }else{
-      const j=await jget("https://api.upcitemdb.com/prod/trial/lookup?upc="+c);const t=j.items&&j.items[0]&&j.items[0].title;
+      if(isMusic(type))return results(base,"barcode:"+c,type,"Pick the matching release:");const j=await jget("https://api.upcitemdb.com/prod/trial/lookup?upc="+c);const t=j.items&&j.items[0]&&j.items[0].title;
       if(t)return results(base,clean(t),type,"Barcode matched “"+t+"”. Pick the right entry:");
     }
   }catch{}
@@ -226,6 +235,7 @@ function results(base,q,type,info){
 }
 
 /* ---------- list ---------- */
+const coverEls=i=>i.cover?[h("img",{class:"blur",src:i.cover,alt:"",referrerPolicy:"no-referrer"}),h("img",{class:"fg",src:i.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>{const p=e.target.parentNode;p.querySelectorAll("img").forEach(x=>x.remove());p.prepend(ico(i.type))}})]:[ico(i.type)];
 function render(){
   $("#count").textContent=items.length+" item"+(items.length===1?"":"s")+" · "+status;
   const ch=$("#chips");ch.replaceChildren(h("button",{class:"chip"+(filter==="all"?" on":""),text:"All",onclick:()=>{filter="all";render()}}));
@@ -236,7 +246,7 @@ function render(){
   if(!shown.length){L.append(h("div",{class:"empty",text:items.length?"Nothing matches your search.":"Your vault is empty. Tap + Add to scan your first item."}));return}
   const g=h("div",{class:"grid"});
   shown.forEach(i=>g.append(h("div",{class:"card",onclick:()=>detail(i)},
-    h("div",{class:"cov"},i.cover?h("img",{src:i.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.replaceWith(ico(i.type))}):ico(i.type),h("span",{class:"tag",text:TYPES[i.type][0]})),
+    h("div",{class:"cov"},coverEls(i),h("span",{class:"tag",text:TYPES[i.type][0]})),
     h("div",{class:"meta"},h("b",{text:i.title||"Untitled"}),h("span",{text:[i.creator,i.year,i.format].filter(Boolean).join(" · ")})))));
   L.append(g);
 }
@@ -282,14 +292,14 @@ async function startScan(video,msg,go){
 }
 
 /* ---------- detail ---------- */
-const credit=t=>t==="book"?"Author":isFilm(t)?"Director":"Developer",pubLabel=t=>isFilm(t)?"Studio":"Publisher";
+const credit=t=>t==="book"?"Author":isFilm(t)?"Director":isMusic(t)?"Artist":"Developer",pubLabel=t=>isFilm(t)?"Studio":isMusic(t)?"Label":"Publisher";
 const pencil=()=>{const d=document.createElement("div");d.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';return d.firstChild};
 function detail(it){
   it=items.find(x=>x.id===it.id)||it;
   const bg=it.backdrop||it.cover,hero=h("div",{class:"dh"});
   if(bg)hero.append(h("img",{class:"bg"+(it.backdrop?"":" soft"),src:bg,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.remove()}));
   hero.append(h("div",{class:"dtop"},h("button",{text:"← Back",onclick:close}),h("button",{title:"Edit",onclick:()=>edit(it)},pencil(),"Edit")),
-    h("div",{class:"dp"},h("div",{class:"poster"},it.cover?h("img",{src:it.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>e.target.replaceWith(ico(it.type))}):ico(it.type)),
+    h("div",{class:"dp"},h("div",{class:"poster"+(it.cover?"":" ph")},it.cover?h("img",{src:it.cover,alt:"",referrerPolicy:"no-referrer",onerror:e=>{e.target.parentNode.classList.add("ph");e.target.replaceWith(ico(it.type))}}):ico(it.type)),
       h("div",{},h("h2",{text:it.title||"Untitled"}),h("div",{class:"sub",text:[it.creator,it.year].filter(Boolean).join(" · ")}))));
   const kv=[[credit(it.type),it.creator],[pubLabel(it.type),it.publisher],["Year",it.year],["Format",it.format],["Media type",TYPES[it.type][0]],["Barcode",it.code]].filter(x=>x[1]);
   const chips=a=>h("div",{class:"tags"},...a.map(t=>h("span",{class:"tag2",style:"padding-right:12px",text:t})));
@@ -309,7 +319,7 @@ function edit(it,info){
   const coverInp=h("input",{value:f.cover&&!f.cover.startsWith("data:")?f.cover:"",placeholder:"https://…",inputMode:"url",autocapitalize:"off",oninput:e=>{f.cover=e.target.value.trim();paint()}});
   const file=h("input",{type:"file",accept:"image/*",hidden:true,onchange:async e=>{if(e.target.files[0]){f.cover=await resize(e.target.files[0]);coverInp.value="";paint()}}});
   const fld=(k,l)=>[h("label",{text:l}),h("input",{value:f[k]||"",oninput:e=>f[k]=e.target.value})];
-  const cl=()=>f.type==="book"?"Author":isFilm(f.type)?"Director":"Developer",pb=()=>f.type==="book"?"Publisher":isFilm(f.type)?"Studio":"Publisher";
+  const cl=()=>credit(f.type),pb=()=>pubLabel(f.type);
   const lab=h("label",{text:cl()}),pl=h("label",{text:pb()});
   const typeSel=h("select",{onchange:e=>{f.type=e.target.value;paint();lab.textContent=cl();pl.textContent=pb();drawFmt()}},...Object.entries(TYPES).map(([k,[n,e]])=>h("option",{value:k,text:n,selected:k===f.type})));
   const fmtBox=h("div");
@@ -373,12 +383,41 @@ function signOut(){
   token=null;exp=0;fileId=null;items=[];setCfg({linked:0});lsSet();render();close();showLock();
 }
 
+/* ---------- discogs ---------- */
+async function importDiscogs(btn){
+  const c=cfg(),u=(c.discogsUser||"").trim();if(!u){note("Enter your Discogs username first");return}
+  const tok=c.discogsToken?"&token="+encodeURIComponent(c.discogsToken.trim()):"";
+  const label=btn.textContent;let page=1,pages=1,added=0,skipped=0;const have=new Set(items.map(i=>i.id));
+  try{
+    while(page<=pages){
+      btn.textContent=`Importing… page ${page}/${pages}`;
+      const r=await fetch(`https://api.discogs.com/users/${encodeURIComponent(u)}/collection/folders/0/releases?per_page=100&page=${page}${tok}`);
+      if(r.status===404)throw"user";if(r.status===401||r.status===403)throw"private";if(r.status===429)throw"limit";if(!r.ok)throw r.status;
+      const j=await r.json();pages=(j.pagination&&j.pagination.pages)||1;
+      for(const x of j.releases||[]){
+        const b=x.basic_information||{},f=(b.formats||[])[0]||{},id="d-"+b.id+"-"+x.instance_id;
+        const type=f.name==="Vinyl"?"vinyl":f.name==="CD"?"cd":null;
+        if(!type){skipped++;continue}
+        if(have.has(id))continue;
+        const d=f.descriptions||[];
+        const fmt=d.includes("Single")||d.includes('7"')?"Single":d.some(v=>["Album","LP","EP","Compilation","Mini-Album"].includes(v))?"Album":"";
+        const img=b.cover_image||b.thumb||"";
+        items.push({...blank(type),id,title:b.title||"",creator:(b.artists||[]).map(a=>a.name.replace(/\s\(\d+\)$/,"")).join(", "),publisher:((b.labels||[])[0]||{}).name||"",year:b.year?String(b.year):"",format:fmt,genre:toTags([...(b.genres||[]),...(b.styles||[])]),cover:/^https?:/.test(img)&&!img.includes("spacer.gif")?img:""});
+        have.add(id);added++;
+      }
+      page++;
+    }
+    note(`Imported ${added} item${added===1?"":"s"}${skipped?` (${skipped} skipped: not CD or vinyl)`:""}`);
+  }catch(e){note(e==="user"?"Discogs user not found":e==="private"?"Collection is private — add a Discogs token":e==="limit"?"Discogs rate limit — try again in a minute":"Discogs import failed ("+e+")")}
+  lsSet();render();queueSync();btn.textContent=label;
+}
+
 /* ---------- settings ---------- */
 function settings(){
   const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
-    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29d"}),
+    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29f"}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
     h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
@@ -390,6 +429,10 @@ function settings(){
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Use GitHub for sync",onclick:async()=>{setCfg({backend:"github"});await syncDown(true);close()}}),
     ...mk("tmdb","TMDB API key (movies)","free at themoviedb.org"),
     ...mk("rawg","RAWG API key (games)","free at rawg.io/apidocs"),
+    h("label",{text:"Import your CDs & vinyl from Discogs"}),
+    ...mk("discogsUser","Discogs username",""),
+    ...mk("discogsToken","Discogs personal token (optional)","Discogs → Settings → Developers","password"),
+    h("button",{style:"width:100%;margin-top:10px",text:"Import Discogs collection",onclick:e=>importDiscogs(e.currentTarget)}),
     h("button",{style:"width:100%;margin-top:18px",text:"Manage genres & languages",onclick:tagsSheet}),
     h("button",{style:"width:100%;margin-top:8px",text:"Export JSON",onclick:()=>{const a=h("a",{href:URL.createObjectURL(new Blob([JSON.stringify(items,null,1)],{type:"application/json"})),download:"media-vault.json"});document.body.append(a);a.click();a.remove()}}),
     h("button",{style:"width:100%;margin-top:8px",text:"Import JSON",onclick:()=>inp.click()}),inp);
