@@ -181,7 +181,11 @@ async function fromUrl(u){
     const r=await jget(`https://api.themoviedb.org/3/find/${m[1]}?api_key=${k}&external_source=imdb_id`);
     if(!r.movie_results||!r.movie_results[0])throw"notfound";return{type:film,fields:await tmdbMovie(r.movie_results[0].id)}}
   if(m=u.match(/rawg\.io\/games\/([^\/?#]+)/))return{type:game,fields:await rawgGame(m[1])};
-  if(m=u.match(/books\.google\.[a-z.]+\/.*[?&]id=([\w-]+)/))return{type:"book",fields:bookFrom((await jget(`https://www.googleapis.com/books/v1/volumes/${m[1]}`)).volumeInfo)};
+  if(m=u.match(/google\.[a-z.]+\/books\/edition\/[^\/]+\/([\w-]+)/)||u.match(/google\.[a-z.]+\/books[^?#]*\?[^#]*\bid=([\w-]+)/)||u.match(/books\.google\.[a-z.]+\/.*[?&]id=([\w-]+)/)){
+    const v=(await jget(`https://www.googleapis.com/books/v1/volumes/${m[1]}`)).volumeInfo,f=bookFrom(v);
+    const ids=v.industryIdentifiers||[],isbn=ids.find(x=>x.type==="ISBN_13")||ids[0];
+    if(isbn){f.code=isbn.identifier;if(!f.cover)f.cover=await tryCover(`https://covers.openlibrary.org/b/isbn/${isbn.identifier}-M.jpg?default=false`)}
+    return{type:"book",fields:f}}
   throw"unsupported";
 }
 async function candidates(q,type){
@@ -415,7 +419,7 @@ function settings(){
   const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
-    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29g"}),
+    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29h"}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
     h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
