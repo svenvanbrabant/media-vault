@@ -101,16 +101,21 @@ let status="Local only";const setStatus=s=>{status=s;render()};
 /* ---------- Google Drive sync ---------- */
 let token=null,exp=0,fileId=null,timer=0;
 const gsiReady=()=>window.google&&google.accounts?Promise.resolve():new Promise(r=>{const t=setInterval(()=>{if(window.google&&google.accounts){clearInterval(t);r()}},200);setTimeout(()=>{clearInterval(t);r()},8000)});
-function redirectAuth(){
-  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:cfg().clientId,redirect_uri:location.origin+location.pathname,response_type:"token",scope:"https://www.googleapis.com/auth/drive.file",include_granted_scopes:"true",state:"vault"});
+const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+const baseUrl=()=>location.origin+location.pathname.replace(/index\.html$/,"");
+function redirectAuth(silent){
+  const q={client_id:cfg().clientId,redirect_uri:baseUrl(),response_type:"token",scope:"https://www.googleapis.com/auth/drive.file",include_granted_scopes:"true",state:"vault"};
+  if(silent)q.prompt="none";
+  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams(q);
 }
 async function auth(interactive){
   if(token&&Date.now()<exp)return token;
   const cid=cfg().clientId;if(!cid)throw"noclient";
+  if(MOBILE){if(!interactive)throw"interaction";redirectAuth(false);return new Promise(()=>{})}
   await gsiReady();if(!(window.google&&google.accounts))throw"nogsi";
   return new Promise((ok,no)=>google.accounts.oauth2.initTokenClient({client_id:cid,scope:"https://www.googleapis.com/auth/drive.file",
     callback:r=>{if(r.error)no(r.error);else{token=r.access_token;exp=Date.now()+(r.expires_in-60)*1000;setCfg({linked:1});ok(token)}},
-    error_callback:e=>{if(interactive&&e.type==="popup_failed_to_open")redirectAuth();else no(e.type||"auth")}}).requestAccessToken({prompt:interactive?"":"none"}));
+    error_callback:e=>{if(interactive&&e.type==="popup_failed_to_open")redirectAuth(false);else no(e.type||"auth")}}).requestAccessToken({prompt:interactive?"":"none"}));
 }
 async function drive(url,opt={}){const t=await auth(false);const r=await fetch(url,{...opt,headers:{Authorization:"Bearer "+t,...(opt.headers||{})}});if(!r.ok)throw r.status;return r}
 const useGH=()=>cfg().backend==="github"&&cfg().ghToken&&cfg().ghRepo;
@@ -419,7 +424,7 @@ function settings(){
   const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
-    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29h"}),
+    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29i"}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
     h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
@@ -441,9 +446,11 @@ function settings(){
 }
 $("#add").onclick=addSheet;$("#menuBtn").onclick=settings;
 try{const hp=new URLSearchParams(location.hash.slice(1));
-  if(hp.get("access_token")&&hp.get("state")==="vault"){token=hp.get("access_token");exp=Date.now()+(parseInt(hp.get("expires_in")||"3600")-60)*1000;setCfg({linked:1});history.replaceState(null,"",location.pathname+location.search)}}catch{}
+  if(hp.get("access_token")&&hp.get("state")==="vault"){token=hp.get("access_token");exp=Date.now()+(parseInt(hp.get("expires_in")||"3600")-60)*1000;setCfg({linked:1});history.replaceState(null,"",baseUrl())}else if(hp.get("error")&&hp.get("state")==="vault"){history.replaceState(null,"",baseUrl());status="Tap ⋯ to reconnect"}}catch{}
 items=lsGet();render();
-if(cfg().gate&&cfg().clientId&&!useGH()){showLock();syncDown(false).then(()=>{if(token&&Date.now()<exp)hideLock()})}
+const vrSeen=()=>{try{return sessionStorage.getItem("vr")}catch{return"1"}};
+if(MOBILE&&!useGH()&&cfg().linked&&cfg().clientId&&!(token&&Date.now()<exp)&&!vrSeen()){try{sessionStorage.setItem("vr","1")}catch{}redirectAuth(true)}
+else if(cfg().gate&&cfg().clientId&&!useGH()){showLock();syncDown(false).then(()=>{if(token&&Date.now()<exp)hideLock()})}
 else if(useGH()||(cfg().linked&&cfg().clientId))syncDown(false);
 </script>
 </body>
