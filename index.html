@@ -196,6 +196,11 @@ async function fromUrl(u){
     return{type:"book",fields:f}}
   throw"unsupported";
 }
+async function olSearch(q){
+  const r=await jget(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=6&fields=title,author_name,publisher,first_publish_year,isbn,cover_i,subject,language`);
+  return(r.docs||[]).map(d=>{const f={title:d.title,creator:(d.author_name||[]).join(", "),publisher:(d.publisher||[])[0]||"",year:d.first_publish_year?String(d.first_publish_year):"",genre:(d.subject||[]).slice(0,4),language:(d.language||[]).slice(0,2),code:(d.isbn||[]).find(x=>x.length===13)||"",cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`:""};
+    return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,fields:f}});
+}
 async function candidates(q,type){
   const c=cfg();
   if(isMusic(type)){
@@ -204,7 +209,7 @@ async function candidates(q,type){
     return(r.releases||[]).map(x=>{const pt=(x["release-group"]||{})["primary-type"]||"";
       const f={title:x.title,creator:(x["artist-credit"]||[]).map(a=>a.name+(a.joinphrase||"")).join("").trim(),publisher:(((x["label-info"]||[])[0]||{}).label||{}).name||"",year:yr(x.date),genre:(x.tags||[]).map(t=>t.name).slice(0,4),format:/single/i.test(pt)?"Single":pt?"Album":"",code:x.barcode||""};
       return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,get:async()=>({...f,cover:await tryCover(`https://coverartarchive.org/release/${x.id}/front-250`)})}})}
-  if(type==="book"){const g=await jget(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6${gbKey()}`);
+  if(type==="book"){const g=await jget(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6${gbKey()}`).catch(()=>null);if(!g)return olSearch(q);
     return(g.items||[]).map(i=>{const f=bookFrom(i.volumeInfo);return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,fields:f}})}
   if(isFilm(type)){if(!c.tmdb)throw"tmdb";
     const s=await jget(`https://api.themoviedb.org/3/search/movie?api_key=${c.tmdb}&query=${encodeURIComponent(q)}`);
@@ -237,7 +242,7 @@ function results(base,q,type,info){
     box.replaceChildren(h("div",{class:"note",text:"Searching…"}));
     try{const l=await candidates(inp.value.trim(),type);
       box.replaceChildren(...(l.length?l.map(x=>h("button",{style:"display:block;width:100%;text-align:left;margin-top:8px",text:x.label,onclick:async()=>{try{edit({...base,...(x.fields||await x.get())},"Imported — please check the details.")}catch{note("Couldn’t load that entry")}}})):[h("div",{class:"note",text:"No matches. Try fewer words."})]));
-    }catch(e){box.replaceChildren(h("div",{class:"note",text:e==="tmdb"||e==="rawg"?`Add a free ${e==="tmdb"?"TMDB":"RAWG"} API key under ⋯ to search ${TYPES[type][0]}s.`:"Search failed — check your connection."}))}
+    }catch(e){box.replaceChildren(h("div",{class:"note",text:e==="tmdb"||e==="rawg"?`Add a free ${e==="tmdb"?"TMDB":"RAWG"} API key under ⋯ to search ${TYPES[type][0]}s.`:"Search failed ("+e+"). If it says 429, Google is limiting requests — try again later or add a Google Books API key under ⋯."}))}
   }
   open(h("div",{class:"row"},h("h1",{text:"Search by title"}),h("button",{text:"Close",onclick:close})),
     info?h("div",{class:"note",text:info}):"",h("label",{text:TYPES[type][0]}),
@@ -427,7 +432,7 @@ function settings(){
   const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
-    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29j"}),
+    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29k"}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
     h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
