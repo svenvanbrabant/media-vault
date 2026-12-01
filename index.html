@@ -169,6 +169,7 @@ function save(it){it={...it,genre:toTags(it.genre),language:toTags(it.language,1
 function remove(id){items=items.filter(x=>x.id!==id);lsSet();render();queueSync()}
 
 /* ---------- lookups ---------- */
+const gbKey=()=>cfg().gbKey?"&key="+encodeURIComponent(cfg().gbKey.trim()):"";
 const jget=async u=>{const r=await fetch(u);if(!r.ok)throw r.status;return r.json()};
 const yr=s=>((s||"").match(/\d{4}/)||[""])[0];
 const bookFrom=v=>({title:v.title+(v.subtitle?": "+v.subtitle:""),creator:(v.authors||[]).join(", "),publisher:v.publisher||"",year:yr(v.publishedDate),genre:(v.categories||[]).join(", "),language:v.language||"",cover:(v.imageLinks&&v.imageLinks.thumbnail||"").replace("http:","https:")});
@@ -187,7 +188,9 @@ async function fromUrl(u){
     if(!r.movie_results||!r.movie_results[0])throw"notfound";return{type:film,fields:await tmdbMovie(r.movie_results[0].id)}}
   if(m=u.match(/rawg\.io\/games\/([^\/?#]+)/))return{type:game,fields:await rawgGame(m[1])};
   if(m=u.match(/google\.[a-z.]+\/books\/edition\/[^\/]+\/([\w-]+)/)||u.match(/google\.[a-z.]+\/books[^?#]*\?[^#]*\bid=([\w-]+)/)||u.match(/books\.google\.[a-z.]+\/.*[?&]id=([\w-]+)/)){
-    const v=(await jget(`https://www.googleapis.com/books/v1/volumes/${m[1]}`)).volumeInfo,f=bookFrom(v);
+    let v;try{v=(await jget(`https://www.googleapis.com/books/v1/volumes/${m[1]}?projection=full${gbKey()}`)).volumeInfo;if(!v)throw 404}
+    catch(err){const t=(u.match(/\/books\/edition\/([^\/?#]+)\//)||[])[1];throw t?{fallbackTitle:decodeURIComponent(t).replace(/_/g," "),code:err}:err}
+    const f=bookFrom(v);
     const ids=v.industryIdentifiers||[],isbn=ids.find(x=>x.type==="ISBN_13")||ids[0];
     if(isbn){f.code=isbn.identifier;if(!f.cover)f.cover=await tryCover(`https://covers.openlibrary.org/b/isbn/${isbn.identifier}-M.jpg?default=false`)}
     return{type:"book",fields:f}}
@@ -201,7 +204,7 @@ async function candidates(q,type){
     return(r.releases||[]).map(x=>{const pt=(x["release-group"]||{})["primary-type"]||"";
       const f={title:x.title,creator:(x["artist-credit"]||[]).map(a=>a.name+(a.joinphrase||"")).join("").trim(),publisher:(((x["label-info"]||[])[0]||{}).label||{}).name||"",year:yr(x.date),genre:(x.tags||[]).map(t=>t.name).slice(0,4),format:/single/i.test(pt)?"Single":pt?"Album":"",code:x.barcode||""};
       return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,get:async()=>({...f,cover:await tryCover(`https://coverartarchive.org/release/${x.id}/front-250`)})}})}
-  if(type==="book"){const g=await jget(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6`);
+  if(type==="book"){const g=await jget(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6${gbKey()}`);
     return(g.items||[]).map(i=>{const f=bookFrom(i.volumeInfo);return{label:`${f.title}${f.creator?" — "+f.creator:""}${f.year?" ("+f.year+")":""}`,fields:f}})}
   if(isFilm(type)){if(!c.tmdb)throw"tmdb";
     const s=await jget(`https://api.themoviedb.org/3/search/movie?api_key=${c.tmdb}&query=${encodeURIComponent(q)}`);
@@ -277,7 +280,7 @@ function addSheet(){
   const goLink=async()=>{const u=link.value.trim();if(!u)return;msg.textContent="Importing…";
     try{const isbn=u.match(/(97[89]\d{10})/);if(isbn){stopScan();return await lookup(isbn[1],"book")}
       const r=await fromUrl(u);stopScan();edit({...blank(r.type),...r.fields},"Imported — please check the details.")}
-    catch(e){msg.textContent=e==="tmdb"||e==="rawg"?"Add your free "+(e==="tmdb"?"TMDB":"RAWG")+" API key under ⋯ first.":e==="unsupported"?"That link isn’t supported. Try TMDB, IMDb, RAWG or Google Books.":"Couldn’t import that link."}};
+    catch(e){if(e&&e.fallbackTitle){stopScan();results(blank("book"),e.fallbackTitle.replace(/\s\S{1,2}$/,""),"book","Couldn’t load that book directly (error "+e.code+"). Pick it from the results:");return}msg.textContent=e==="tmdb"||e==="rawg"?"Add your free "+(e==="tmdb"?"TMDB":"RAWG")+" API key under ⋯ first.":e==="unsupported"?"That link isn’t supported. Try TMDB, IMDb, RAWG or Google Books.":"Couldn’t import that link ("+e+")."}};
   open(h("div",{class:"row"},h("h1",{text:"Add item"}),h("button",{text:"Close",onclick:close})),
     h("label",{text:"Media type"}),sel,h("label",{text:"Camera"}),video,msg,
     h("div",{class:"row"},code,h("button",{class:"p",text:"Look up",onclick:()=>go()})),
@@ -424,7 +427,7 @@ function settings(){
   const c=cfg();const mk=(k,l,ph,t)=>[h("label",{text:l}),h("input",{type:t||"text",value:c[k]||"",placeholder:ph,autocapitalize:"off",oninput:e=>setCfg({[k]:e.target.value.trim()})})];
   const inp=h("input",{type:"file",accept:"application/json",hidden:true,onchange:async e=>{try{const a=JSON.parse(await e.target.files[0].text());for(const x of a)if(x&&x.id&&TYPES[x.type])save({...blank(x.type),...x});close()}catch{note("That file couldn’t be read.")}}});
   open(h("div",{class:"row"},h("h1",{text:"Settings"}),h("button",{text:"Close",onclick:close})),
-    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29i"}),
+    h("p",{class:"note",text:"Status: "+status+" · v2026-11-29j"}),
     ...mk("clientId","Google OAuth client ID","xxxx.apps.googleusercontent.com"),
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Connect / sync Google Drive",onclick:async()=>{setCfg({backend:"drive"});await syncDown(true);close()}}),
     h("button",{style:"width:100%;margin-top:8px",text:c.gate?"Sign-in lock is ON — tap to turn off":"Turn on sign-in lock",onclick:()=>{const on=!cfg().gate;if(on&&!(cfg().clientId&&cfg().linked&&!useGH())){note("Connect Google Drive first");return}setCfg({gate:on});lsSet();settings()}}),
@@ -436,6 +439,7 @@ function settings(){
     h("button",{class:"p",style:"width:100%;margin-top:10px",text:"Use GitHub for sync",onclick:async()=>{setCfg({backend:"github"});await syncDown(true);close()}}),
     ...mk("tmdb","TMDB API key (movies)","free at themoviedb.org"),
     ...mk("rawg","RAWG API key (games)","free at rawg.io/apidocs"),
+    ...mk("gbKey","Google Books API key (optional)","fixes Google Books errors","password"),
     h("label",{text:"Import your CDs & vinyl from Discogs"}),
     ...mk("discogsUser","Discogs username",""),
     ...mk("discogsToken","Discogs personal token (optional)","Discogs → Settings → Developers","password"),
